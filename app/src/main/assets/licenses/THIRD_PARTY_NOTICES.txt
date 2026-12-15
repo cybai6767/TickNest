@@ -1,0 +1,39 @@
+TickNest (based on Zaman) — third-party notices
+
+The following notices cover components distributed with TickNest. They apply to
+the named third-party works. Each component retains its original license.
+
+Apache License 2.0 (Apache-2.0.txt)
+
+  AndroidX and Jetpack, including Compose, Material 3, Material icons, Room,
+  DataStore, Graphics Path, Lifecycle, Activity and Navigation — Android Open
+  Source Project and contributors. https://android.googlesource.com/platform/frameworks/support/
+
+  Kotlin runtime and annotations, kotlinx.coroutines and kotlinx.serialization —
+  JetBrains and contributors. https://github.com/JetBrains/kotlin
+  https://github.com/Kotlin/kotlinx.coroutines
+  https://github.com/Kotlin/kotlinx.serialization
+  https://github.com/JetBrains/java-annotations
+
+  Okio — Square and contributors. https://github.com/square/okio
+  Guava ListenableFuture — Google and contributors. https://github.com/google/guava
+  JSpecify — JSpecify contributors. https://github.com/jspecify/jspecify
+
+BSD 3-Clause (Protobuf-BSD-3-Clause.txt)
+
+  Protocol Buffers Java Lite, repackaged by AndroidX DataStore Preferences.
+  The upstream copyright, conditions and disclaimer accompany this file.
+  https://github.com/protocolbuffers/protobuf/blob/v28.2/LICENSE
+
+SIL Open Font License 1.1
+
+  Cantarell — see Cantarell-OFL.txt
+  Comfortaa — see Comfortaa-OFL.txt
+  Liberation Mono — see Liberation-Mono-OFL.txt
+  STIX Two Text — see STIX-Two-Text-OFL.txt
+  Liberation Serif — see Liberation-Serif-OFL.txt
+  Noto Sans — see Noto-Sans-OFL.txt
+
+Hack — see Hack-LICENSE.txt
+
+The font notices include their copyright and applicable reserved font names.

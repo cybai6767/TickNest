@@ -1,0 +1,14 @@
+TickNest｜时巢
+https://github.com/cybai6767/TickNest
+
+This independent adaptation is based on Zaman by Zakariae Fadel (yi435)
+and contributors, distributed under the Apache License, Version 2.0.
+https://github.com/yi435/Zaman-offline-Android-study-timer
+Upstream revision 27fd0499dc0306c458e391e44f8161ff5897d30d
+
+Modifications by cybai6767 include English and Simplified Chinese language
+selection and localization, system theme defaults, independent application
+identity, project links, documentation and tests.
+
+The original artwork and alert sounds are retained. Third-party notices
+and licenses are included in app/src/main/assets/licenses and LICENSES.

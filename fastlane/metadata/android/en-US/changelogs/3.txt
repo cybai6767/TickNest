@@ -1,0 +1,1 @@
+First stable version with offline stopwatch, countdown and Pomodoro timers, a full-screen clock, optional study goals, session history and local backup and restore. Includes library and font notices.

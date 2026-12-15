@@ -1,0 +1,1 @@
+Release candidate for testing. Choose calendar or rolling periods in Stats. The full-screen clock shows whether the screen will stay awake. Alert settings identify the imported sound before removal.

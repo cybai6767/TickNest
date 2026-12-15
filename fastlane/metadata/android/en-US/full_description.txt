@@ -1,0 +1,7 @@
+TickNest is an offline study timer. Start a stopwatch when you sit down, count down to a deadline, or alternate focus and breaks with Pomodoro.
+
+Use the full-screen clock at your desk. Pause or resume from the notification, or keep the clock visible in picture-in-picture on supported devices.
+
+Save sessions with a subject and an optional note. Review your study time by day, week or month, set a daily target, or track a goal for a subject. Back up your study data to a file you choose.
+
+No account is required.

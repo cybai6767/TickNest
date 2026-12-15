@@ -1,0 +1,31 @@
+# Upstream draft for the F-Droid submission. Remove Disabled in the fdroiddata copy.
+Disabled: Awaiting F-Droid submission eligibility
+
+Categories:
+  - Science & Education
+  - Timer
+License: Apache-2.0
+AuthorName: yi435
+SourceCode: https://github.com/yi435/Zaman-offline-Android-study-timer
+IssueTracker: https://github.com/yi435/Zaman-offline-Android-study-timer/issues
+
+AutoName: Zaman
+
+RepoType: git
+Repo: https://github.com/yi435/Zaman-offline-Android-study-timer.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 4
+    commit: 9e6398c0322e2413778a243f2192c9d7c89de9a2
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-25-jdk-headless
+    gradle:
+      - yes
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 1.0.0
+CurrentVersionCode: 4
