@@ -101,7 +101,7 @@ class StudyAudioService : Service() {
         startForeground(
             NOTIFICATION_ID,
             NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(R.drawable.ic_ticknest_silhouette)
                 .setContentTitle(localized("TickNest background audio", "时巢背景音"))
                 .setContentText(localized("Plays during study time", "学习时播放"))
                 .setContentIntent(open)

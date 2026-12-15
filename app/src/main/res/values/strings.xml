@@ -1,6 +1,6 @@
 <!-- Modified for TickNest by cybai6767. See NOTICE for upstream attribution. -->
 <resources>
-    <string name="app_name">TickNest｜时巢</string>
+    <string name="app_name">TickNest</string>
     <string name="notification_channel_completion_name">Timer Completions</string>
     <string name="notification_channel_completion_desc">Alerts when a Pomodoro focus, break, or countdown segment finishes.</string>
     <string name="ui_language">Language</string>

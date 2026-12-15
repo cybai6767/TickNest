@@ -50,7 +50,7 @@ cmp "$tone_dir/chime_gentle.wav" app/src/main/res/raw/chime_gentle.wav
 
 ### Final artwork
 
-For Zaman 1.1.0, the project owner supplied the frameless watch drawing as an SVG and a transparent PNG. The Android foreground adds transparent padding for adaptive-icon masks. The 512 × 512 listing icon places the same drawing on Zaman’s near-black background. Zaman distributes its original artwork under Apache-2.0. [SVG](../assets/zaman-logo.svg) · [PNG](../assets/zaman-logo.png) · [Android foreground](../../app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png) · [Listing icon](../../fastlane/metadata/android/en-US/images/icon.png) · [License](../../LICENSE)
+For Zaman 1.1.0, the project owner supplied the frameless watch drawing as an SVG and a transparent PNG. The Android foreground adds transparent padding for adaptive-icon masks. The 512 × 512 listing icon places the same drawing on Zaman’s near-black background. Zaman distributes its original artwork under Apache-2.0. [SVG](../assets/zaman-logo.svg) · [PNG](../assets/zaman-logo.png) · [License for the original artwork](../../LICENSE)
 
 ## Notices in the binary
 

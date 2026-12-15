@@ -10,5 +10,7 @@ Modifications by cybai6767 include English and Simplified Chinese language
 selection and localization, system theme defaults, independent application
 identity, project links, documentation and tests.
 
-The original artwork and alert sounds are retained. Third-party notices
-and licenses are included in app/src/main/assets/licenses and LICENSES.
+TickNest uses a new chick-and-clock launcher icon and notification artwork.
+The original alert sounds and archived Zaman artwork are retained.
+Third-party notices and licenses are included in app/src/main/assets/licenses
+and LICENSES.

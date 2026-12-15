@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TickNest｜时巢</string>
+    <string name="app_name">时巢</string>
     <string name="notification_channel_completion_name">计时结束</string>
     <string name="notification_channel_completion_desc">番茄专注、休息或倒计时结束时提醒你。</string>
     <string name="ui_language">语言</string>

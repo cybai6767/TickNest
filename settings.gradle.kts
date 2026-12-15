@@ -21,5 +21,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TickNest｜时巢"
+rootProject.name = "TickNest"
 include(":app")
