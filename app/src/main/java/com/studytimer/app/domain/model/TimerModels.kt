@@ -1,3 +1,4 @@
+// Modified for TickNest by cybai6767. See NOTICE for upstream attribution.
 package com.studytimer.app.domain.model
 
 enum class TimerMode {
@@ -70,6 +71,7 @@ data class ActiveTimerState(
     val startedWallClockMs: Long?,
     val completedFocusCountInCycle: Int,
     val recoveryNotice: RecoveryNotice,
+    val subjectId: String? = null,
 ) {
     companion object {
         fun initial(
@@ -114,6 +116,7 @@ data class CompletionDraft(
     val plannedDurationMs: Long,
     val actualDurationMs: Long,
     val createdAtWallMs: Long,
+    val subjectId: String? = null,
 )
 
 data class StudySession(

@@ -1,10 +1,10 @@
 <!-- Modified for TickNest by cybai6767. See NOTICE for upstream attribution. -->
 <resources>
-    <style name="Theme.StudyTimer" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.StudyTimer" parent="Base.StudyTimer.Light" />
+    <style name="Base.StudyTimer.Light" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">#FFF6F1E7</item>
         <item name="android:navigationBarColor">#FFF6F1E7</item>
         <item name="android:windowBackground">#FFF6F1E7</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

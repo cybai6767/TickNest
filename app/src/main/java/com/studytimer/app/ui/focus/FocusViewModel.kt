@@ -80,6 +80,7 @@ data class FocusUiState(
     val pendingDrafts: List<CompletionDraft> = emptyList(),
     val activeEditorDraft: CompletionDraft? = null,
     val subjects: List<Subject> = emptyList(),
+    val timerSubjectId: String? = null,
     val lastSelectedSubjectId: String? = null,
     val appearance: AppearanceSettings = AppearanceSettings(),
     val exactAlarmGranted: Boolean = true,
@@ -191,6 +192,7 @@ class FocusViewModel(
             pendingDrafts = drafts,
             activeEditorDraft = activeEditorDraft,
             subjects = subjectMeta.first,
+            timerSubjectId = activeState.subjectId,
             lastSelectedSubjectId = subjectMeta.second,
             appearance = subjectMeta.third,
             exactAlarmGranted = exactGranted,
@@ -242,6 +244,8 @@ class FocusViewModel(
     fun onSkipPhase() = viewModelScope.launch { repository.skipPhase() }
     fun onStopCycle() = viewModelScope.launch { repository.stopCycle() }
     fun onSelectMode(mode: TimerMode) = viewModelScope.launch { repository.selectMode(mode) }
+
+    fun onSelectTimerSubject(id: String?) = viewModelScope.launch { repository.setTimerSubject(id) }
 
     fun onSetClockFontStyle(style: ClockFontStyle) = viewModelScope.launch {
         repository.setClockFontStyle(style)

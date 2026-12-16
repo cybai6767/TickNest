@@ -7,7 +7,7 @@ git clone https://github.com/cybai6767/TickNest.git
 ```
 
 1. 在 Android Studio 中选择 **File → Open**，打开包含 `settings.gradle.kts` 和 `gradlew` 的根目录。
-2. 使用项目自带的 Gradle Wrapper。通过 SDK Manager 安装 Android SDK Platform 35 和 Platform Tools。首次同步需要联网下载依赖。
+2. 使用项目自带的 Gradle Wrapper。通过 SDK Manager 安装 Android SDK Platform 36 和 Platform Tools。首次同步需要联网下载依赖。
 3. 等待 Gradle Sync 完成。项目的 [Gradle 守护进程配置](../gradle/gradle-daemon-jvm.properties) 指定 JDK 25，应用的 Java 编译目标为 17。
 4. 选择 **app** 和 Android 8.0 或更高版本的设备，点击 **Run**。
 

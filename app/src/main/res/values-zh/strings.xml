@@ -313,6 +313,10 @@
     <string name="ui_auto_start_next_focus">自动开始下一轮学习</string>
     <string name="ui_after_breaks_resumes_focus_or_starts_next">休息结束后继续正计时或开始下一轮番茄专注。</string>
     <string name="ui_notifications">通知</string>
+    <string name="ui_timer_notifications_off">通知已关闭，切到后台后看不到计时通知。</string>
+    <string name="ui_live_updates_allowed">实时通知 · 已允许</string>
+    <string name="ui_live_updates_blocked">允许实时通知</string>
+    <string name="ui_choose_when_saving">保存时再选</string>
     <string name="ui_android_settings">系统通知设置</string>
     <string name="ui_test_notification">测试通知</string>
     <string name="ui_study_ends">学习结束</string>

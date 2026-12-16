@@ -177,6 +177,19 @@ class TimerRepository(
     suspend fun skipPhase() = execute(TimerCommand.SkipPhase)
     suspend fun stopCycle() = execute(TimerCommand.StopCycle)
     suspend fun selectMode(mode: TimerMode) = execute(TimerCommand.SelectMode(mode))
+
+    suspend fun setTimerSubject(id: String?) = mutex.withLock {
+        val snapshot = preferences.currentSnapshot()
+        val current = database.activeTimerDao().get()?.toDomain()
+            ?: ActiveTimerState.initial(policy = snapshot.savedPolicy)
+        if (current.subjectId == id) return@withLock
+        val subject = id?.let { database.subjectDao().getById(it) ?: return@withLock }
+        val updated = current.copy(subjectId = subject?.id)
+        database.activeTimerDao().upsert(ActiveTimerStateEntity.fromDomain(updated))
+        notifier.syncOngoingTimerNotification(
+            updated, clockProvider.sample(), snapshot.effectivePolicyFor(updated.mode), subject?.name,
+        )
+    }
     suspend fun startOpenBreak(durationMinutes: Int) =
         execute(TimerCommand.StartOpenBreak(durationMinutes.coerceIn(1, 60) * 60_000L))
     suspend fun dismissRecoveryNotice() = execute(TimerCommand.DismissRecoveryNotice)
@@ -999,7 +1012,9 @@ class TimerRepository(
             }
         }
         committedState?.let { finalState ->
-            notifier.syncOngoingTimerNotification(state = finalState, sample = sample)
+            val policy = snapshot.withOneSessionOverride(nextOverrideToPersist).effectivePolicyFor(finalState.mode)
+            val subjectName = finalState.subjectId?.let { database.subjectDao().getById(it)?.name }
+            notifier.syncOngoingTimerNotification(finalState, sample, policy, subjectName)
         }
         createdDraftId
     }

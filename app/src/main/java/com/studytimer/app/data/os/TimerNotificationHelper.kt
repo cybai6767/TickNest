@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -33,8 +34,15 @@ import com.studytimer.app.domain.model.NotificationChannelSpec
 import com.studytimer.app.domain.model.OngoingNotificationAction
 import com.studytimer.app.domain.model.OngoingTimerNotificationResolver
 import com.studytimer.app.domain.model.TimerPhase
+import com.studytimer.app.domain.model.TimerPolicy
+import com.studytimer.app.domain.model.TimerProgress
 import com.studytimer.app.domain.model.shouldPlayForegroundCue
 import com.studytimer.app.i18n.localized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 interface TimerNotifier {
     fun ensureChannels(settings: AlertSettings = AlertSettings())
@@ -46,11 +54,17 @@ interface TimerNotifier {
         alertSettings: AlertSettings = AlertSettings(),
     )
     fun showBreakStarted(phase: TimerPhase, id: String, alertSettings: AlertSettings) {}
-    fun syncOngoingTimerNotification(state: ActiveTimerState, sample: ClockSample) {}
+    fun syncOngoingTimerNotification(
+        state: ActiveTimerState,
+        sample: ClockSample,
+        policy: TimerPolicy,
+        subjectName: String?,
+    ) {}
     fun clearOngoingTimerNotification() {}
 }
 
-class TimerNotificationHelper(context: Context) : TimerNotifier {
+class TimerNotificationHelper(context: Context, private val scope: CoroutineScope? = null) : TimerNotifier {
+    private var progressJob: Job? = null
     private val context = context.applicationContext
     private val foregroundPlayer = AlertSoundPreviewPlayer(this.context)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -306,14 +320,25 @@ class TimerNotificationHelper(context: Context) : TimerNotifier {
         manager.createNotificationChannel(channel)
     }
 
+    @Synchronized
     override fun clearOngoingTimerNotification() {
+        progressJob?.cancel()
+        progressJob = null
         runCatching {
             NotificationManagerCompat.from(context).cancel(ONGOING_NOTIFICATION_TAG, ONGOING_NOTIFICATION_ID)
         }
     }
 
-    override fun syncOngoingTimerNotification(state: ActiveTimerState, sample: ClockSample) {
-        val spec = OngoingTimerNotificationResolver.resolve(state, sample)
+    @Synchronized
+    override fun syncOngoingTimerNotification(
+        state: ActiveTimerState,
+        sample: ClockSample,
+        policy: TimerPolicy,
+        subjectName: String?,
+    ) {
+        progressJob?.cancel()
+        progressJob = null
+        val spec = OngoingTimerNotificationResolver.resolve(state, sample, policy, subjectName)
         if (spec == null) {
             clearOngoingTimerNotification()
             return
@@ -352,9 +377,9 @@ class TimerNotificationHelper(context: Context) : TimerNotifier {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(if (spec.hasSubject) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(contentIntent)
 
         if (spec.useChronometer) {
@@ -378,10 +403,73 @@ class TimerNotificationHelper(context: Context) : TimerNotifier {
             builder.addAction(0, label, timerActionPendingIntent(context, action, spec.target))
         }
 
-        try {
+        if (spec.useChronometer && spec.chronometerCountDown &&
+            (spec.progress == null || spec.progress.endElapsedMs <= SystemClock.elapsedRealtime())
+        ) {
+            clearOngoingTimerNotification()
+            return
+        }
+        val live = spec.useChronometer && canShowLiveUpdates()
+        val progress = spec.progress.takeIf { live }
+        // SystemUI can render the running chronometer when shortCriticalText is unset.
+        if (live) builder.setRequestPromotedOngoing(true)
+        if (!publish(builder, progress)) {
+            if (live && (progress == null || progress.endElapsedMs > SystemClock.elapsedRealtime())) {
+                publish(builder.setStyle(null).setRequestPromotedOngoing(false), null)
+            }
+            return
+        }
+        if (progress != null) refreshProgress(builder, progress)
+    }
+
+    fun canShowLiveUpdates(): Boolean = Build.VERSION.SDK_INT >= 36 &&
+        runCatching { NotificationManagerCompat.from(context).canPostPromotedNotifications() }.getOrDefault(false)
+
+    private fun publish(builder: NotificationCompat.Builder, progress: TimerProgress?): Boolean {
+        return try {
+            if (progress != null && Build.VERSION.SDK_INT >= 36) {
+                val now = SystemClock.elapsedRealtime()
+                if (now >= progress.endElapsedMs) return false
+                val segments = progress.lengths.mapIndexed { index, length ->
+                    val color = if (index % 2 == 0) 0xFFE17A45.toInt() else 0xFF539D92.toInt()
+                    NotificationCompat.ProgressStyle.Segment(length).setColor(color)
+                }
+                builder.setStyle(
+                    NotificationCompat.ProgressStyle()
+                        .setProgressSegments(segments)
+                        .setProgress(progress.valueAt(now)),
+                )
+                builder.setTimeoutAfter(progress.endElapsedMs - now)
+            }
             NotificationManagerCompat.from(context).notify(ONGOING_NOTIFICATION_TAG, ONGOING_NOTIFICATION_ID, builder.build())
+            true
         } catch (_: SecurityException) {
-            // Permission revoked concurrently: never interrupt active timer persistence or alarms.
+            // Notification permission can be revoked between progress updates.
+            false
+        } catch (_: IllegalArgumentException) {
+            // Fall back to the standard template if a vendor rejects ProgressStyle.
+            false
+        }
+    }
+
+    // Only the bar needs periodic updates. Never wake the phone or write timer state for it.
+    private fun refreshProgress(builder: NotificationCompat.Builder, progress: TimerProgress) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val period = (progress.lengths[progress.segment] / 100L).coerceIn(5_000L, 30_000L)
+        progressJob = scope?.launch {
+            while (progress.endElapsedMs - SystemClock.elapsedRealtime() > period) {
+                delay(period)
+                synchronized(this@TimerNotificationHelper) {
+                    // A pause, new phase or dismissal must never be undone by an old refresh.
+                    if (!isActive || !canShowLiveUpdates()) return@launch
+                    val visible = runCatching {
+                        manager.activeNotifications.any {
+                            it.id == ONGOING_NOTIFICATION_ID && it.tag == ONGOING_NOTIFICATION_TAG
+                        }
+                    }.getOrDefault(false)
+                    if (!visible || !publish(builder, progress)) return@launch
+                }
+            }
         }
     }
 

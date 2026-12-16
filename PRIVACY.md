@@ -16,6 +16,8 @@ When you choose a clock photo or an alert sound, TickNest copies it into private
 
 On Android 13 and later, notification permission lets TickNest display timer controls and completion alerts. Their visibility on the lock screen follows your Android notification settings. Android’s exact alarm access lets timed sessions finish on schedule in the background. With that access off, Android may deliver the alarm later. After a reboot the app checks whether it needs to reschedule a timer.
 
+On Android 16 and later, a running timer can appear as a Live Update. If you select a subject on the timer screen, its name appears in the notification and is saved with the draft. Android controls visibility on the lock screen. You can turn off Live Updates in system settings and keep regular timer notifications.
+
 ## Deletion
 
 You can delete individual sessions and subjects or discard drafts. **Erase Study Data** clears study records and subject goals and stops the timer. It keeps your daily target, timer presets, appearance, and imported media. To remove all private app data, use Android’s **Clear storage** or uninstall TickNest. Delete exported backup files separately wherever you saved them.

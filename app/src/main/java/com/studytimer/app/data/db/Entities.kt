@@ -1,3 +1,4 @@
+// Modified for TickNest by cybai6767. See NOTICE for upstream attribution.
 package com.studytimer.app.data.db
 
 import androidx.room.Entity
@@ -31,6 +32,7 @@ data class ActiveTimerStateEntity(
     val startedWallClockMs: Long?,
     val completedFocusCountInCycle: Int,
     val recoveryNotice: String,
+    val subjectId: String? = null,
 ) {
     fun toDomain(): ActiveTimerState = ActiveTimerState(
         mode = TimerMode.valueOf(mode),
@@ -47,6 +49,7 @@ data class ActiveTimerStateEntity(
         startedWallClockMs = startedWallClockMs,
         completedFocusCountInCycle = completedFocusCountInCycle,
         recoveryNotice = RecoveryNotice.valueOf(recoveryNotice),
+        subjectId = subjectId,
     )
 
     companion object {
@@ -68,6 +71,7 @@ data class ActiveTimerStateEntity(
             startedWallClockMs = state.startedWallClockMs,
             completedFocusCountInCycle = state.completedFocusCountInCycle,
             recoveryNotice = state.recoveryNotice.name,
+            subjectId = state.subjectId,
         )
     }
 }
@@ -83,8 +87,10 @@ data class CompletionDraftEntity(
     val plannedDurationMs: Long,
     val actualDurationMs: Long,
     val createdAtWallMs: Long,
+    val subjectId: String? = null,
 ) {
     fun toDomain(): CompletionDraft = CompletionDraft(
+        subjectId = subjectId,
         completionId = completionId,
         mode = TimerMode.valueOf(mode),
         phase = TimerPhase.valueOf(phase),
@@ -98,6 +104,7 @@ data class CompletionDraftEntity(
 
     companion object {
         fun fromDomain(draft: CompletionDraft): CompletionDraftEntity = CompletionDraftEntity(
+            subjectId = draft.subjectId,
             completionId = draft.completionId,
             mode = draft.mode.name,
             phase = draft.phase.name,

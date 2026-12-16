@@ -1,8 +1,9 @@
+# Modified for TickNest by cybai6767. See NOTICE for upstream attribution.
 [versions]
 agp = "9.1.1"
 kotlin = "2.2.10"
 ksp = "2.3.6"
-coreKtx = "1.16.0"
+coreKtx = "1.18.0"
 activityCompose = "1.10.1"
 lifecycle = "2.9.4"
 navigationCompose = "2.9.7"

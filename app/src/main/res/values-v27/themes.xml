@@ -1,0 +1,6 @@
+<!-- Modified for TickNest by cybai6767. See NOTICE for upstream attribution. -->
+<resources>
+    <style name="Theme.StudyTimer" parent="Base.StudyTimer.Light">
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

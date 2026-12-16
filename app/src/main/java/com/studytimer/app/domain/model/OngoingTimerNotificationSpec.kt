@@ -3,6 +3,7 @@ package com.studytimer.app.domain.model
 
 import com.studytimer.app.domain.timer.TimerActionTarget
 import com.studytimer.app.domain.timer.TimerEngine
+import com.studytimer.app.domain.validation.TimerPresetValidator
 import com.studytimer.app.i18n.localized
 import java.util.Locale
 
@@ -20,15 +21,30 @@ data class OngoingTimerNotificationSpec(
     val chronometerBaseWallMs: Long,
     val actions: List<OngoingNotificationAction>,
     val target: TimerActionTarget,
+    val progress: TimerProgress?,
+    val hasSubject: Boolean,
 )
+
+/** Each length is in milliseconds. The clock advances only within the active segment. */
+data class TimerProgress(
+    val lengths: List<Int>,
+    val segment: Int,
+    val endElapsedMs: Long,
+) {
+    fun valueAt(elapsedMs: Long): Int {
+        val length = lengths[segment]
+        val remaining = (endElapsedMs - elapsedMs).coerceIn(0L, length.toLong())
+        return lengths.take(segment).sum() + length - remaining.toInt()
+    }
+}
 
 /**
  * Pure Kotlin projection from persisted [ActiveTimerState] + [ClockSample] into a quiet,
- * event-driven ongoing notification specification.
+ * ongoing notification specification.
  *
  * - Returns `null` when [TimerStatus.IDLE] so any active ongoing notification is cleared.
  * - Uses OS-driven chronometer timestamps (`nowWallMs +/- remaining/elapsed`) while RUNNING so
- *   zero polling or foreground service is required.
+ *   the displayed clock advances even without progress bar refreshes.
  * - Exposes `Pause` while RUNNING, `Resume` while PAUSED, and `Finish` strictly on study phases
  *   (`STOPWATCH`, `FOCUS`, `CUSTOM_COUNTDOWN`) — never on breaks.
  * - Embeds the exact [TimerActionTarget] so stale taps from an older phase/generation are safely
@@ -39,6 +55,8 @@ object OngoingTimerNotificationResolver {
     fun resolve(
         state: ActiveTimerState,
         sample: ClockSample,
+        policy: TimerPolicy = TimerPolicy(),
+        subjectName: String? = null,
     ): OngoingTimerNotificationSpec? {
         if (state.status == TimerStatus.IDLE) return null
         val target = TimerActionTarget.fromState(state) ?: return null
@@ -65,8 +83,31 @@ object OngoingTimerNotificationResolver {
         }
 
         val isCountUp = state.phase == TimerPhase.STOPWATCH
-        val display = TimerEngine().computeDisplay(state, sample, TimerPolicy())
+        val display = TimerEngine().computeDisplay(state, sample, policy)
         val running = state.status == TimerStatus.RUNNING
+        val subject = subjectName?.trim()?.takeIf { it.isNotEmpty() }
+        val rounds = policy.longBreakInterval.coerceIn(1, TimerPresetValidator.MAX_LONG_BREAK_INTERVAL)
+        val round = when (state.phase) {
+            TimerPhase.FOCUS -> state.completedFocusCountInCycle + 1
+            TimerPhase.LONG_BREAK -> rounds
+            else -> state.completedFocusCountInCycle
+        }.coerceIn(1, rounds)
+        val pomodoro = state.mode == TimerMode.POMODORO
+        val progress = if (running && !isCountUp && display.displayMs > 0L) {
+            val segment = if (pomodoro) (round - 1) * 2 + (if (isStudyPhase) 0 else 1) else 0
+            val count = if (pomodoro) rounds * 2 else 1
+            val lengths = List(count) { index ->
+                // Changing a preset mid-session must not resize the active segment.
+                val ms = when {
+                    index == segment -> state.plannedDurationMs
+                    index % 2 == 0 -> policy.focusDurationMs
+                    index == count - 1 -> policy.longBreakDurationMs
+                    else -> policy.shortBreakDurationMs
+                }
+                ms.coerceIn(1L, (Int.MAX_VALUE / count).toLong()).toInt()
+            }
+            TimerProgress(lengths, segment, sample.elapsedRealtimeMs + display.displayMs)
+        } else null
 
         val chronometerBaseWallMs = if (isCountUp) {
             sample.wallClockMs - display.displayMs
@@ -74,10 +115,24 @@ object OngoingTimerNotificationResolver {
             sample.wallClockMs + display.displayMs
         }
 
-        val statusText = if (running) {
-            if (isStudyPhase) localized("In progress", "学习中") else localized("Break in progress", "休息中")
-        } else {
-            localized("Paused · ${formatClock(display.displayMs)}", "已暂停 · ${formatClock(display.displayMs)}")
+        val statusText = when {
+            !running -> localized("Paused · ${formatClock(display.displayMs)}", "已暂停 · ${formatClock(display.displayMs)}")
+            pomodoro -> {
+                val next = when {
+                    !isStudyPhase -> TimerPhase.FOCUS
+                    round == rounds -> TimerPhase.LONG_BREAK
+                    else -> TimerPhase.SHORT_BREAK
+                }
+                val nextLabel = when (next) {
+                    TimerPhase.LONG_BREAK -> localized("Long break", "长休息")
+                    TimerPhase.SHORT_BREAK -> localized("Short break", "短休息")
+                    else -> localized("Focus", "专注")
+                }
+                val duration = formatClock(policy.durationFor(next))
+                localized("Round $round/$rounds · Next: $nextLabel $duration", "第 $round/$rounds 轮 · 接下来$nextLabel $duration")
+            }
+            isStudyPhase -> localized("In progress", "学习中")
+            else -> localized("Break in progress", "休息中")
         }
 
         val actions = buildList {
@@ -86,7 +141,9 @@ object OngoingTimerNotificationResolver {
         }
 
         return OngoingTimerNotificationSpec(
-            title = title,
+            title = if (subject == null) title else "$subject · $title",
+            hasSubject = subject != null,
+            progress = progress,
             statusText = statusText,
             useChronometer = running,
             chronometerCountDown = !isCountUp,

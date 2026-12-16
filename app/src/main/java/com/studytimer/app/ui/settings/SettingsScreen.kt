@@ -1,7 +1,6 @@
 // Modified for TickNest by cybai6767. See NOTICE for upstream attribution.
 package com.studytimer.app.ui.settings
 
-import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -64,7 +63,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,9 +76,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.studytimer.app.R
@@ -94,42 +89,9 @@ import com.studytimer.app.domain.model.ThemeMode
 import com.studytimer.app.domain.stats.StatsPeriodMode
 import com.studytimer.app.i18n.Language
 import com.studytimer.app.i18n.selectLanguage
+import com.studytimer.app.ui.openAppNotificationSettings
 import com.studytimer.app.ui.theme.StudyColors
 import com.studytimer.app.ui.theme.accentPreviewColor
-
-private enum class NotificationAvailability {
-    ENABLED,
-    DENIED_API33_PLUS,
-    DISABLED_IN_SYSTEM_SETTINGS,
-}
-
-private fun evaluateNotificationAvailability(context: Context): NotificationAvailability {
-    val systemEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val runtimeGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        when {
-            runtimeGranted && systemEnabled -> NotificationAvailability.ENABLED
-            !runtimeGranted -> NotificationAvailability.DENIED_API33_PLUS
-            else -> NotificationAvailability.DISABLED_IN_SYSTEM_SETTINGS
-        }
-    } else {
-        if (systemEnabled) {
-            NotificationAvailability.ENABLED
-        } else {
-            NotificationAvailability.DISABLED_IN_SYSTEM_SETTINGS
-        }
-    }
-}
-
-private fun openAppNotificationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-    }
-    runCatching { context.startActivity(intent) }
-}
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -139,6 +101,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @Composable
 fun SettingsScreen(
+    notificationsEnabled: Boolean,
+    onManageNotifications: () -> Unit,
     uiState: SettingsUiState,
     onUpdateGlobalAutoTransitions: (autoStartBreak: Boolean, autoStartNextFocus: Boolean) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -176,14 +140,7 @@ fun SettingsScreen(
         onDispose { previewPlayer.stop() }
     }
 
-    var notificationAvailability by remember { mutableStateOf(evaluateNotificationAvailability(context)) }
-    var requestedNotificationInSession by rememberSaveable { mutableStateOf(false) }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { _ ->
-        notificationAvailability = evaluateNotificationAvailability(context)
-    }
+    var liveUpdatesAllowed by remember(notificationsEnabled) { mutableStateOf(timerNotifier.canShowLiveUpdates()) }
 
     val soundPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -224,7 +181,7 @@ fun SettingsScreen(
     var showRemoveSoundDialog by remember { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notificationAvailability = evaluateNotificationAvailability(context)
+        liveUpdatesAllowed = timerNotifier.canShowLiveUpdates()
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
@@ -317,30 +274,12 @@ fun SettingsScreen(
             }
         }
 
-        val notificationsEnabled = notificationAvailability == NotificationAvailability.ENABLED
         SettingsCard {
             SettingsToggleRow(
                 title = stringResource(R.string.ui_notifications),
                 subtitle = null,
                 checked = notificationsEnabled,
-                onCheckedChange = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        notificationAvailability == NotificationAvailability.DENIED_API33_PLUS
-                    ) {
-                        val activity = context.findActivity()
-                        val showRationale = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
-                            activity, Manifest.permission.POST_NOTIFICATIONS,
-                        )
-                        if (!requestedNotificationInSession || showRationale) {
-                            requestedNotificationInSession = true
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            openAppNotificationSettings(context)
-                        }
-                    } else {
-                        openAppNotificationSettings(context)
-                    }
-                },
+                onCheckedChange = { onManageNotifications() },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -357,6 +296,19 @@ fun SettingsScreen(
                         }
                     },
                 ) { Text(stringResource(R.string.ui_test_notification)) }
+            }
+            if (Build.VERSION.SDK_INT >= 36 && notificationsEnabled) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        runCatching { context.startActivity(intent) }
+                            .onFailure { openAppNotificationSettings(context) }
+                    },
+                ) {
+                    Text(stringResource(if (liveUpdatesAllowed) R.string.ui_live_updates_allowed else R.string.ui_live_updates_blocked))
+                }
             }
         }
 

@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.studytimer.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.cybai6767.ticknest"

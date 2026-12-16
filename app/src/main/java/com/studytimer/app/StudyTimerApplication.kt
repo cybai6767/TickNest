@@ -58,7 +58,7 @@ class StudyTimerApplication : Application() {
         refreshLanguage()
         database = StudyTimerDatabase.getInstance(this)
         preferencesRepository = UserPreferencesRepository(this)
-        notificationHelper = TimerNotificationHelper(this).apply {
+        notificationHelper = TimerNotificationHelper(this, applicationScope).apply {
             ensureChannels()
         }
         val clockProvider = AndroidClockProvider(this)

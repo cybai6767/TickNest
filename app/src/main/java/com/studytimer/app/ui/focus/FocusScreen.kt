@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -84,6 +85,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -158,6 +161,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FocusScreen(
+    notificationsEnabled: Boolean,
+    onManageNotifications: () -> Unit,
     uiState: FocusUiState,
     isFullScreen: Boolean,
     isInPipMode: Boolean = false,
@@ -179,6 +184,7 @@ fun FocusScreen(
     onSkipPhase: () -> Unit,
     onStopCycle: () -> Unit,
     onSelectMode: (TimerMode) -> Unit,
+    onSelectTimerSubject: (String?) -> Unit,
     onSelectPomodoroPreset: (String?) -> Unit,
     onSelectCountdownPreset: (String?) -> Unit,
     onStartOpenBreak: (Int) -> Unit,
@@ -269,6 +275,7 @@ fun FocusScreen(
 
     val isCompactWidth = LocalConfiguration.current.screenWidthDp < 360
     val isTimerActive = display.status != TimerStatus.IDLE
+    var hideNotificationHint by rememberSaveable(notificationsEnabled) { mutableStateOf(false) }
     val appearance = uiState.appearance
     val onQuickPause = if (appearance.quickPauseEnabled) {
         when (display.status) {
@@ -371,7 +378,23 @@ fun FocusScreen(
                     onSelectMode = onSelectMode,
                 )
 
-                // Quiet contextual banners (only shown when directly relevant — never on clean count-up Focus)
+                if (uiState.subjects.isNotEmpty()) {
+                    TimerSubjectPicker(uiState.subjects, uiState.timerSubjectId, onSelectTimerSubject)
+                }
+
+                if (isTimerActive && !notificationsEnabled && !hideNotificationHint) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    InfoBanner(
+                        icon = Icons.Rounded.NotificationsNone,
+                        tint = StudyColors.FocusAccent,
+                        container = StudyColors.FocusAccentDim,
+                        text = stringResource(R.string.ui_timer_notifications_off),
+                        actionLabel = stringResource(R.string.ui_allow),
+                        onAction = onManageNotifications,
+                        onDismiss = { hideNotificationHint = true },
+                    )
+                }
+
                 if (display.recoveryNotice == RecoveryNotice.CLOCK_SKEW_PAUSED) {
                     Spacer(modifier = Modifier.height(10.dp))
                     InfoBanner(
@@ -811,7 +834,7 @@ fun FocusScreen(
             CompletionDraftSheetContent(
                 draft = editorDraft,
                 subjects = uiState.subjects,
-                lastSelectedSubjectId = uiState.lastSelectedSubjectId,
+                lastSelectedSubjectId = editorDraft.subjectId ?: uiState.lastSelectedSubjectId,
                 onCreateSubjectInline = onCreateSubjectInline,
                 onSave = { subjectId, topic, notes ->
                     onSaveDraft(editorDraft.completionId, subjectId, topic, notes)
@@ -1863,6 +1886,35 @@ private fun FullScreenBackgroundChooserStrip(
                     text = err,
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.DangerAccent,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerSubjectPicker(subjects: List<Subject>, selectedId: String?, onSelect: (String?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = subjects.firstOrNull { it.id == selectedId }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(
+                text = selected?.name ?: stringResource(R.string.ui_subject_optional),
+                modifier = Modifier.weight(1f, fill = false),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.ui_choose_when_saving)) },
+                onClick = { expanded = false; onSelect(null) },
+            )
+            subjects.forEach { subject ->
+                DropdownMenuItem(
+                    text = { Text(subject.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = { expanded = false; onSelect(subject.id) },
                 )
             }
         }

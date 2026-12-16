@@ -314,6 +314,10 @@
     <string name="ui_auto_start_next_focus">Auto-start next focus</string>
     <string name="ui_after_breaks_resumes_focus_or_starts_next">After breaks, resumes Focus or starts next Pomodoro.</string>
     <string name="ui_notifications">Notifications</string>
+    <string name="ui_timer_notifications_off">Allow notifications to see your timer outside the app.</string>
+    <string name="ui_live_updates_allowed">Live updates · Allowed</string>
+    <string name="ui_live_updates_blocked">Allow live updates</string>
+    <string name="ui_choose_when_saving">Choose when saving</string>
     <string name="ui_android_settings">Android settings</string>
     <string name="ui_test_notification">Test notification</string>
     <string name="ui_study_ends">Study ends</string>

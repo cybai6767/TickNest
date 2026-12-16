@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,7 @@ import com.studytimer.app.domain.learning.WeeklyGoalProgressCalculator
 import com.studytimer.app.domain.model.shouldEnterFullScreenOnExplicitStart
 import com.studytimer.app.domain.stats.StatsPeriodMode
 import com.studytimer.app.ui.companion.CompanionScreen
+import com.studytimer.app.ui.rememberNotificationAccess
 import com.studytimer.app.ui.companion.CompanionViewModel
 import com.studytimer.app.ui.focus.FocusScreen
 import com.studytimer.app.ui.focus.FocusViewModel
@@ -49,6 +51,7 @@ import com.studytimer.app.ui.settings.SettingsScreen
 import com.studytimer.app.ui.settings.SettingsViewModel
 import com.studytimer.app.ui.theme.StudyColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val ROUTE_HISTORY = "statistics/history"
 private const val ROUTE_SUBJECTS = "statistics/subjects"
@@ -81,6 +84,11 @@ fun StudyTimerApp(
     onFullScreenClockChange: (Boolean) -> Unit,
 ) {
     val navController = rememberNavController()
+    val scope = rememberCoroutineScope()
+    val notifications = rememberNotificationAccess {
+        // The timer starts immediately, even while the system permission dialog is open.
+        scope.launch { timerRepository.reconcile() }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: AppDestination.FOCUS.route
 
@@ -172,18 +180,24 @@ fun StudyTimerApp(
         ) {
             composable(AppDestination.FOCUS.route) {
                 FocusScreen(
+                    notificationsEnabled = notifications.enabled,
+                    onManageNotifications = notifications.onManage,
                     uiState = focusUiState,
                     isFullScreen = activeFullScreen,
                     isInPipMode = isInPipMode,
                     onToggleFullScreen = onFullScreenClockChange,
                     onStart = {
                         focusViewModel.onStart()
+                        notifications.onTimerStart()
                         if (shouldEnterFullScreenOnExplicitStart(startInFullScreenEnabled)) {
                             onFullScreenClockChange(true)
                         }
                     },
                     onPause = focusViewModel::onPause,
-                    onResume = focusViewModel::onResume,
+                    onResume = {
+                        focusViewModel.onResume()
+                        notifications.onTimerStart()
+                    },
                     onReset = focusViewModel::onReset,
                     onFinishEarly = focusViewModel::onFinishEarly,
                     onFinishAndSave = focusViewModel::onFinishAndSave,
@@ -198,6 +212,7 @@ fun StudyTimerApp(
                     onSkipPhase = focusViewModel::onSkipPhase,
                     onStopCycle = focusViewModel::onStopCycle,
                     onSelectMode = focusViewModel::onSelectMode,
+                    onSelectTimerSubject = focusViewModel::onSelectTimerSubject,
                     onSelectPomodoroPreset = focusViewModel::onSelectPomodoroPreset,
                     onSelectCountdownPreset = focusViewModel::onSelectCountdownPreset,
                     onStartOpenBreak = focusViewModel::onStartOpenBreak,
@@ -282,6 +297,8 @@ fun StudyTimerApp(
 
             composable(AppDestination.SETTINGS.route) {
                 SettingsScreen(
+                    notificationsEnabled = notifications.enabled,
+                    onManageNotifications = notifications.onManage,
                     uiState = settingsUiState,
                     onUpdateGlobalAutoTransitions = settingsViewModel::updateGlobalAutoTransitions,
                     onSetThemeMode = settingsViewModel::setThemeMode,

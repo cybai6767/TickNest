@@ -1,3 +1,4 @@
+// Modified for TickNest by cybai6767. See NOTICE for upstream attribution.
 package com.studytimer.app.domain.timer
 
 import com.studytimer.app.domain.model.ActiveTimerState
@@ -573,6 +574,7 @@ class TimerEngine(
             )
             effects += EngineEffect.PersistDraft(
                 CompletionDraft(
+                    subjectId = current.subjectId,
                     completionId = completionId,
                     mode = current.mode,
                     phase = current.phase,
@@ -922,6 +924,7 @@ class TimerEngine(
                 )
                 effects += EngineEffect.PersistDraft(
                     CompletionDraft(
+                        subjectId = state.subjectId,
                         completionId = completionId,
                         mode = TimerMode.CUSTOM_COUNTDOWN,
                         phase = TimerPhase.CUSTOM_COUNTDOWN,
@@ -1038,6 +1041,7 @@ class TimerEngine(
                 )
                 effects += EngineEffect.PersistDraft(
                     CompletionDraft(
+                        subjectId = state.subjectId,
                         completionId = completionId,
                         mode = TimerMode.POMODORO,
                         phase = TimerPhase.FOCUS,
