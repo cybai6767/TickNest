@@ -301,6 +301,10 @@
     <string name="ui_0_minutes">0 分钟</string>
     <string name="ui_bucket_summary">%1$s：共 %3$d 次，累计 %2$s</string>
     <string name="ui_subject_breakdown">各科学习时长</string>
+    <string name="ui_subject_donut">环形图</string>
+    <string name="ui_subject_bars">条形图</string>
+    <string name="ui_donut_total">学习总时长</string>
+    <string name="ui_donut_others">其他（%1$d 项）</string>
     <string name="ui_no_study_sessions_recorded_for">%1$s暂无学习记录。</string>
     <string name="ui_subject_summary">%1$s：%2$s，占比 %3$d%%，共 %4$d 次</string>
     <string name="ui_session_count">%1$s 次</string>

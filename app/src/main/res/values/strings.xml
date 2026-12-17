@@ -302,6 +302,10 @@
     <string name="ui_0_minutes">0 minutes</string>
     <string name="ui_bucket_summary">%1$s: %2$s across %3$d sessions</string>
     <string name="ui_subject_breakdown">Subject Breakdown</string>
+    <string name="ui_subject_donut">Donut</string>
+    <string name="ui_subject_bars">Bars</string>
+    <string name="ui_donut_total">Total time</string>
+    <string name="ui_donut_others">Other (%1$d)</string>
     <string name="ui_no_study_sessions_recorded_for">No study sessions recorded for %1$s.</string>
     <string name="ui_subject_summary">%1$s: %2$s, %3$d percent, %4$d sessions</string>
     <string name="ui_session_count">%1$s session(s)</string>

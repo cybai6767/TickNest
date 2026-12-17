@@ -809,6 +809,8 @@ fun SubjectBreakdownCard(
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
+    var showDonut by rememberSaveable { mutableStateOf(true) }
+    val hasTime = items.any { it.totalDurationMs > 0L }
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = StudyColors.Surface,
@@ -825,12 +827,34 @@ fun SubjectBreakdownCard(
                 color = StudyColors.TextPrimary,
             )
 
-            if (items.isEmpty()) {
+            if (hasTime) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf(R.string.ui_subject_donut, R.string.ui_subject_bars).forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = showDonut == (index == 0),
+                            onClick = { showDonut = index == 0 },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = StudyColors.FocusAccentDim,
+                                activeContentColor = StudyColors.TextPrimary,
+                                inactiveContainerColor = StudyColors.Canvas,
+                                inactiveContentColor = StudyColors.TextSecondary,
+                                activeBorderColor = StudyColors.BorderSubtle,
+                                inactiveBorderColor = StudyColors.BorderSubtle,
+                            ),
+                        ) { Text(stringResource(label)) }
+                    }
+                }
+            }
+
+            if (!hasTime) {
                 Text(
                     text = stringResource(R.string.ui_no_study_sessions_recorded_for, rangeLabel),
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.TextMuted,
                 )
+            } else if (showDonut) {
+                SubjectDonutChart(items, rangeLabel)
             } else {
                 items.forEach { item ->
                     val pct = (item.shareFraction * 100f).roundToInt()
