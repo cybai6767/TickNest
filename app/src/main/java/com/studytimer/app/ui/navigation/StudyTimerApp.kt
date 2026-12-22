@@ -48,6 +48,9 @@ import com.studytimer.app.ui.history.SessionHistoryScreen
 import com.studytimer.app.ui.history.StatsOverviewScreen
 import com.studytimer.app.ui.history.SubjectsScreen
 import com.studytimer.app.ui.settings.SettingsScreen
+import com.studytimer.app.update.UpdateDialog
+import com.studytimer.app.update.UpdateViewModel
+import com.studytimer.app.domain.model.TimerStatus
 import com.studytimer.app.ui.settings.SettingsViewModel
 import com.studytimer.app.ui.theme.StudyColors
 import kotlinx.coroutines.delay
@@ -134,6 +137,12 @@ fun StudyTimerApp(
     }
 
     val activeFullScreen = (isFullScreenClock && currentRoute == AppDestination.FOCUS.route) || isInPipMode
+    val updates: UpdateViewModel = viewModel()
+    val inSettings = currentRoute == AppDestination.SETTINGS.route
+    if (!activeFullScreen && (inSettings || (focusUiState.display.status == TimerStatus.IDLE &&
+            focusUiState.pendingDrafts.isEmpty() && focusUiState.activeEditorDraft == null))) {
+        UpdateDialog(updates)
+    }
     BackHandler(enabled = activeFullScreen) {
         onFullScreenClockChange(false)
     }
@@ -297,6 +306,7 @@ fun StudyTimerApp(
 
             composable(AppDestination.SETTINGS.route) {
                 SettingsScreen(
+                    updates = updates,
                     notificationsEnabled = notifications.enabled,
                     onManageNotifications = notifications.onManage,
                     uiState = settingsUiState,

@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -806,10 +807,11 @@ private fun ChartBarColumn(
 fun SubjectBreakdownCard(
     items: List<SubjectBreakdownItem>,
     rangeLabel: String,
+    dailyAverageMs: Long?,
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
-    var showDonut by rememberSaveable { mutableStateOf(true) }
+    var chart by rememberSaveable { mutableIntStateOf(0) }
     val hasTime = items.any { it.totalDurationMs > 0L }
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -829,11 +831,13 @@ fun SubjectBreakdownCard(
 
             if (hasTime) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(R.string.ui_subject_donut, R.string.ui_subject_bars).forEachIndexed { index, label ->
+                    val charts = listOf(R.string.ui_subject_pie, R.string.ui_subject_donut, R.string.ui_subject_bars)
+                    charts.forEachIndexed { index, label ->
                         SegmentedButton(
-                            selected = showDonut == (index == 0),
-                            onClick = { showDonut = index == 0 },
-                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            selected = chart == index,
+                            onClick = { chart = index },
+                            icon = {},
+                            shape = SegmentedButtonDefaults.itemShape(index, charts.size),
                             colors = SegmentedButtonDefaults.colors(
                                 activeContainerColor = StudyColors.FocusAccentDim,
                                 activeContentColor = StudyColors.TextPrimary,
@@ -853,8 +857,8 @@ fun SubjectBreakdownCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.TextMuted,
                 )
-            } else if (showDonut) {
-                SubjectDonutChart(items, rangeLabel)
+            } else if (chart != 2) {
+                SubjectDistributionChart(items, rangeLabel, solid = chart == 0, dailyAverageMs = dailyAverageMs)
             } else {
                 items.forEach { item ->
                     val pct = (item.shareFraction * 100f).roundToInt()
@@ -914,7 +918,7 @@ fun SubjectBreakdownCard(
     }
 }
 
-private fun formatCompactBarValue(durationMs: Long): String {
+internal fun formatCompactBarValue(durationMs: Long): String {
     val totalSeconds = durationMs.coerceAtLeast(0L) / 1000L
     if (totalSeconds < 60L) return localized("${totalSeconds}s", "${totalSeconds}秒")
     val totalMinutes = totalSeconds / 60L

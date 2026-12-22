@@ -2,7 +2,6 @@
 package com.studytimer.app.data.os
 
 import android.Manifest
-import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -10,19 +9,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import com.studytimer.app.MainActivity
 import com.studytimer.app.R
 import com.studytimer.app.domain.model.ActiveTimerState
@@ -36,7 +31,6 @@ import com.studytimer.app.domain.model.OngoingTimerNotificationResolver
 import com.studytimer.app.domain.model.TimerPhase
 import com.studytimer.app.domain.model.TimerPolicy
 import com.studytimer.app.domain.model.TimerProgress
-import com.studytimer.app.domain.model.shouldPlayForegroundCue
 import com.studytimer.app.i18n.localized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -45,6 +39,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 interface TimerNotifier {
+    fun playManualFinish(settings: AlertSettings) {}
     fun ensureChannels(settings: AlertSettings = AlertSettings())
     fun deleteObsoleteCustomChannels(revision: Long) {}
     fun showCompletionNotification(
@@ -66,7 +61,7 @@ interface TimerNotifier {
 class TimerNotificationHelper(context: Context, private val scope: CoroutineScope? = null) : TimerNotifier {
     private var progressJob: Job? = null
     private val context = context.applicationContext
-    private val foregroundPlayer = AlertSoundPreviewPlayer(this.context)
+    private val foreground = ForegroundTimerAlerts(this.context)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Only update existing channel metadata. Keep the user's sound and importance settings. */
@@ -118,7 +113,7 @@ class TimerNotificationHelper(context: Context, private val scope: CoroutineScop
             description = spec.description
             enableVibration(spec.vibrationEnabled)
             if (spec.vibrationEnabled) {
-                vibrationPattern = longArrayOf(0L, 250L, 120L, 250L)
+                vibrationPattern = timerVibrationPattern()
             }
             if (soundUri == null) {
                 setSound(null, null)
@@ -154,11 +149,6 @@ class TimerNotificationHelper(context: Context, private val scope: CoroutineScop
         alertSettings: AlertSettings,
         breakStarted: Boolean,
     ) {
-        if (!notificationsEnabled()) {
-            mainHandler.post { playForegroundCue(alertSettings) }
-            return
-        }
-
         val title = if (breakStarted) localized("Break started", "开始休息") else when (completedPhase) {
             TimerPhase.FOCUS -> localized("Focus session complete", "专注结束")
             TimerPhase.SHORT_BREAK -> localized("Short break complete", "短休息结束")
@@ -181,14 +171,39 @@ class TimerNotificationHelper(context: Context, private val scope: CoroutineScop
             else -> localized("Ready for your next focus session.", "可以开始下一轮专注了。")
         }
 
-        postAlert(completionId.hashCode(), title, body, alertSettings)
+        if (foreground.isActive()) {
+            // Recheck after dispatch: the user may have locked the screen or pressed Home.
+            mainHandler.post {
+                val inApp = foreground.isActive()
+                if (inApp) playForegroundCue(alertSettings)
+                if (notificationsEnabled()) {
+                    postAlert(completionId.hashCode(), title, body, alertSettings, silent = inApp)
+                }
+            }
+        } else if (notificationsEnabled()) {
+            // Complete the post before a background alarm receiver finishes goAsync().
+            postAlert(completionId.hashCode(), title, body, alertSettings)
+        }
+    }
+
+    override fun playManualFinish(settings: AlertSettings) {
+        mainHandler.post { if (foreground.isActive()) playForegroundCue(settings) }
+    }
+
+    fun testForegroundCue(settings: AlertSettings) = playForegroundCue(settings, testing = true)
+
+    fun stopTestCue() = foreground.stop()
+
+    fun alertChannelId(settings: AlertSettings): String {
+        ensureChannels(settings)
+        return resolveVerifiedChannelAndSound(settings).first.channelId
     }
 
     fun sendTestNotification(settings: AlertSettings): String? {
         if (!notificationsEnabled()) return localized("Enable notifications to test a background alert.", "请先开启通知，再测试后台提醒。")
 
         ensureChannels(settings)
-        val (spec, _) = resolveVerifiedChannelAndSound(settings)
+        val (spec, uri) = resolveVerifiedChannelAndSound(settings)
         val manager = context.getSystemService(NotificationManager::class.java)
         val channel = manager?.getNotificationChannel(spec.channelId)
         if (channel?.importance == NotificationManager.IMPORTANCE_NONE) {
@@ -203,9 +218,17 @@ class TimerNotificationHelper(context: Context, private val scope: CoroutineScop
         )
         return when {
             !posted -> localized("Android notifications are unavailable.", "系统通知不可用。")
+            settings.completionSound == CompletionSound.CUSTOM && spec.sound != CompletionSound.CUSTOM ->
+                localized("Import the missing study tone again.", "自定义提示音文件缺失，请重新导入。")
+            spec.sound == CompletionSound.SYSTEM_DEFAULT && uri != null &&
+                RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_NOTIFICATION) == null ->
+                localized("No default notification tone is set.", "手机未设置默认通知音。")
             spec.sound != CompletionSound.SILENT &&
                 (channel == null || channel.sound == null || channel.importance < NotificationManager.IMPORTANCE_DEFAULT) ->
                 localized("Android has muted this timer notification category.", "此类计时通知已被系统静音。")
+            spec.vibrationEnabled && (channel?.shouldVibrate() != true ||
+                channel.importance < NotificationManager.IMPORTANCE_DEFAULT) ->
+                localized("Check vibration in the notification category.", "请检查此通知类别的振动开关和重要程度。")
             else -> null
         }
     }
@@ -213,20 +236,9 @@ class TimerNotificationHelper(context: Context, private val scope: CoroutineScop
     private fun notificationsEnabled(): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    private fun playForegroundCue(settings: AlertSettings) {
-        val spec = AlertChannelResolver.resolve(settings)
-
-        val foreground = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-            context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
-            context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
-        val audioManager = context.getSystemService(AudioManager::class.java)
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val phoneAllowsSound = audioManager?.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
-            audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0 &&
-            manager?.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
-        if (shouldPlayForegroundCue(spec.sound, notificationsEnabled(), foreground, phoneAllowsSound)) {
-            foregroundPlayer.playTimerCue(spec.sound, spec.customSoundFileName)
-        }
+    private fun playForegroundCue(settings: AlertSettings, testing: Boolean = false) {
+        val spec = resolveVerifiedChannelAndSound(settings).first
+        foreground.play(settings.copy(completionSound = spec.sound), testing)
     }
 
     private fun postAlert(
@@ -234,6 +246,7 @@ class TimerNotificationHelper(context: Context, private val scope: CoroutineScop
         title: String,
         body: String,
         settings: AlertSettings,
+        silent: Boolean = false,
     ): Boolean {
         ensureChannels(settings)
         val spec = resolveVerifiedChannelAndSound(settings).first
@@ -260,7 +273,7 @@ class TimerNotificationHelper(context: Context, private val scope: CoroutineScop
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
 
-        if (spec.sound == CompletionSound.SILENT && !spec.vibrationEnabled) {
+        if (silent || (spec.sound == CompletionSound.SILENT && !spec.vibrationEnabled)) {
             builder.setSilent(true)
         }
 

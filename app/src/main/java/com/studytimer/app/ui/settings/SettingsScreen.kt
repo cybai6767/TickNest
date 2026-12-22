@@ -1,6 +1,12 @@
 // Modified for TickNest by cybai6767. See NOTICE for upstream attribution.
 package com.studytimer.app.ui.settings
 
+import com.studytimer.app.BuildConfig
+import com.studytimer.app.i18n.localized
+import com.studytimer.app.update.UpdateStep
+import com.studytimer.app.update.UpdateViewModel
+import com.studytimer.app.update.openReleases
+
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -83,6 +89,8 @@ import com.studytimer.app.data.os.AlertSoundPreviewPlayer
 import com.studytimer.app.data.os.TimerNotificationHelper
 import com.studytimer.app.domain.model.AccentPalette
 import com.studytimer.app.domain.model.BreakSound
+import com.studytimer.app.domain.model.TimerCue
+import com.studytimer.app.domain.model.forCue
 import com.studytimer.app.domain.model.CompletionSound
 import com.studytimer.app.domain.model.StudyAudioSettings
 import com.studytimer.app.domain.model.ThemeMode
@@ -101,6 +109,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @Composable
 fun SettingsScreen(
+    updates: UpdateViewModel,
     notificationsEnabled: Boolean,
     onManageNotifications: () -> Unit,
     uiState: SettingsUiState,
@@ -136,8 +145,11 @@ fun SettingsScreen(
     val previewPlayer = remember(context) { AlertSoundPreviewPlayer(context) }
     val timerNotifier = remember(context) { TimerNotificationHelper(context) }
     var previewError by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(previewPlayer) {
-        onDispose { previewPlayer.stop() }
+    DisposableEffect(previewPlayer, timerNotifier) {
+        onDispose {
+            previewPlayer.stop()
+            timerNotifier.stopTestCue()
+        }
     }
 
     var liveUpdatesAllowed by remember(notificationsEnabled) { mutableStateOf(timerNotifier.canShowLiveUpdates()) }
@@ -186,11 +198,78 @@ fun SettingsScreen(
 
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         previewPlayer.stop()
+        timerNotifier.stopTestCue()
     }
 
     val prefs = uiState.preferences
     val appearance = uiState.appearance
     val alerts = uiState.alertSettings
+    var testingCue by remember { mutableStateOf<TimerCue?>(null) }
+    testingCue?.let { selected ->
+        val testSettings = alerts.forCue(selected)
+        fun stopTest() {
+            previewPlayer.stop()
+            timerNotifier.stopTestCue()
+        }
+        fun closeTest() {
+            stopTest()
+            testingCue = null
+        }
+        AlertDialog(
+            onDismissRequest = ::closeTest,
+            title = { Text(stringResource(R.string.ui_test_notification)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    TimerCue.entries.forEach { cue ->
+                        val label = when (cue) {
+                            TimerCue.STUDY_END -> R.string.ui_study_ends
+                            TimerCue.BREAK_START -> R.string.ui_break_starts
+                            TimerCue.BREAK_END -> R.string.ui_break_ends
+                        }
+                        FilterChip(
+                            selected = cue == selected,
+                            onClick = { stopTest(); testingCue = cue },
+                            label = { Text(stringResource(label) + " · " + alerts.forCue(cue).completionSound.label) },
+                        )
+                    }
+                    Text(
+                        if (alerts.vibrationEnabled) localized("Vibration on", "振动已开启")
+                        else localized("Vibration off", "振动已关闭"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            stopTest()
+                            timerNotifier.testForegroundCue(testSettings)
+                        },
+                    ) { Text(localized("Test in app", "测试前台提醒")) }
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = notificationsEnabled,
+                        onClick = {
+                            stopTest()
+                            timerNotifier.sendTestNotification(testSettings)?.let { message ->
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                    ) { Text(localized("Send test notification", "测试后台通知")) }
+                    TextButton(onClick = {
+                        stopTest()
+                        val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .putExtra(Settings.EXTRA_CHANNEL_ID, timerNotifier.alertChannelId(testSettings))
+                        runCatching { context.startActivity(intent) }
+                            .onFailure { openAppNotificationSettings(context) }
+                    }) { Text(localized("Notification category settings", "查看系统通知类别设置")) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = ::closeTest) { Text(localized("Done", "完成")) }
+            },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -288,12 +367,9 @@ fun SettingsScreen(
                 ) { Text(stringResource(R.string.ui_android_settings)) }
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
-                    enabled = notificationsEnabled,
                     onClick = {
                         previewPlayer.stop()
-                        timerNotifier.sendTestNotification(alerts)?.let { message ->
-                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                        }
+                        testingCue = TimerCue.STUDY_END
                     },
                 ) { Text(stringResource(R.string.ui_test_notification)) }
             }
@@ -510,7 +586,8 @@ fun SettingsScreen(
 
                 SettingsToggleRow(
                     title = stringResource(R.string.ui_vibrate_with_timer_alerts),
-                    subtitle = null,
+                    subtitle = localized("Applies to study and break alerts, including silent tones.",
+                        "适用于学习和休息提醒，提示音设为静音时也可振动。"),
                     checked = alerts.vibrationEnabled,
                     onCheckedChange = onSetCompletionVibration,
                 )
@@ -531,6 +608,12 @@ fun SettingsScreen(
                         alerts.customSoundFileName,
                     ) { previewError = it }
                 }
+                Text(
+                    localized("When a break starts automatically, one alert plays. The study tone takes priority.",
+                        "学习结束后自动休息时只提醒一次，优先播放学习结束提示音。"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StudyColors.TextSecondary,
+                )
                 BreakSoundPicker(
                     title = stringResource(R.string.ui_break_ends),
                     studySoundLabel = studySoundLabel,
@@ -808,6 +891,38 @@ fun SettingsScreen(
                         color = StudyColors.DangerAccent,
                     )
                 }
+            }
+        }
+
+        SettingsCard(localized("App updates", "应用更新")) {
+            val name = stringResource(R.string.app_name)
+            Text("$name  ${BuildConfig.VERSION_NAME}", color = StudyColors.TextPrimary)
+            SettingsToggleRow(
+                title = localized("Check automatically", "自动检查更新"),
+                subtitle = localized("Check GitHub on startup once a day. Downloads require confirmation.",
+                    "启动时每天检查一次 GitHub，确认后才会下载。"),
+                checked = updates.automatic,
+                onCheckedChange = updates::changeAutomatic,
+            )
+            if (BuildConfig.DEBUG) {
+                Text(localized("Dev runs separately. Release updates are only installed by the release app.",
+                    "调试版与正式版独立安装。请在正式版中进行覆盖更新。"),
+                    style = MaterialTheme.typography.bodyMedium, color = StudyColors.TextSecondary)
+            }
+            val checking = updates.step == UpdateStep.CHECKING
+            Row {
+                TextButton(onClick = { updates.checkUpdates() }, enabled = !checking) {
+                    Text(if (checking) localized("Checking…", "正在检查…") else localized("Check now", "检查更新"))
+                }
+                TextButton(onClick = { openReleases(context) }) {
+                    Text(localized("Release notes", "更新日志"))
+                }
+            }
+            when (updates.step) {
+                UpdateStep.CURRENT -> Text(localized("No newer release.", "暂无更新版本。"), color = StudyColors.TextSecondary)
+                UpdateStep.OFFLINE -> Text(localized("Could not reach GitHub. Try again later.",
+                    "暂时无法从 GitHub 获取版本信息，请稍后重试。"), color = StudyColors.DangerAccent)
+                else -> Unit
             }
         }
 

@@ -28,6 +28,7 @@ import com.studytimer.app.domain.model.OneSessionOverride
 import com.studytimer.app.domain.model.PomodoroPreset
 import com.studytimer.app.domain.model.PomodoroTiming
 import com.studytimer.app.domain.model.StudyAudioSettings
+import com.studytimer.app.domain.model.studyAudioEnabled
 import com.studytimer.app.domain.model.ThemeMode
 import com.studytimer.app.domain.model.TimerConfig
 import com.studytimer.app.domain.model.TimerMode
@@ -146,7 +147,7 @@ class UserPreferencesRepository(
             studyAudio = StudyAudioSettings(
                 trackId = prefs[KEY_STUDY_AUDIO_ID],
                 trackName = prefs[KEY_STUDY_AUDIO_NAME],
-                enabled = prefs[KEY_STUDY_AUDIO_ENABLED] ?: false,
+                enabled = studyAudioEnabled(prefs[KEY_STUDY_AUDIO_ID], prefs[KEY_STUDY_AUDIO_ENABLED]),
                 volumePercent = (prefs[KEY_STUDY_AUDIO_VOLUME] ?: 30).coerceIn(0, 100),
             ),
         )
@@ -500,6 +501,9 @@ class UserPreferencesRepository(
     suspend fun setStudyAudioTrack(id: String?, name: String?) {
         dataStore.edit { prefs ->
             if (id != null && name != null) {
+                val previous = prefs[KEY_STUDY_AUDIO_ID]
+                prefs[KEY_STUDY_AUDIO_ENABLED] = previous == null ||
+                    studyAudioEnabled(previous, prefs[KEY_STUDY_AUDIO_ENABLED])
                 prefs[KEY_STUDY_AUDIO_ID] = id
                 prefs[KEY_STUDY_AUDIO_NAME] = name
             } else {

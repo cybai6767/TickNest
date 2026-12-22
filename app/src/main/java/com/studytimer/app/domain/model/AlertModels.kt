@@ -21,12 +21,31 @@ enum class CompletionSound(
     }
 }
 
-fun shouldPlayForegroundCue(
-    sound: CompletionSound,
-    notificationsEnabled: Boolean,
-    appInForeground: Boolean,
+internal enum class TimerCue { STUDY_END, BREAK_START, BREAK_END }
+
+internal fun AlertSettings.forCue(cue: TimerCue): AlertSettings = when (cue) {
+    TimerCue.STUDY_END -> this
+    TimerCue.BREAK_START -> copy(completionSound = breakStartSound.completionSound(completionSound))
+    TimerCue.BREAK_END -> copy(completionSound = breakEndSound.completionSound(completionSound))
+}
+
+// A study completion and an automatic break start are one transition.
+internal fun AlertSettings.forCompletion(phase: TimerPhase, breakStarted: Boolean): AlertSettings = when {
+    phase.isBreak() -> forCue(TimerCue.BREAK_END)
+    breakStarted && completionSound == CompletionSound.SILENT -> forCue(TimerCue.BREAK_START)
+    else -> forCue(TimerCue.STUDY_END)
+}
+
+internal data class ForegroundCue(val sound: Boolean, val vibration: Boolean)
+
+internal fun AlertSettings.foregroundCue(
+    interruptionsAllowed: Boolean,
     phoneAllowsSound: Boolean,
-): Boolean = !notificationsEnabled && appInForeground && phoneAllowsSound && sound != CompletionSound.SILENT
+    phoneAllowsVibration: Boolean,
+): ForegroundCue = ForegroundCue(
+    sound = interruptionsAllowed && phoneAllowsSound && completionSound != CompletionSound.SILENT,
+    vibration = interruptionsAllowed && phoneAllowsVibration && vibrationEnabled,
+)
 
 enum class BreakSound(
     private val english: String,
@@ -63,7 +82,14 @@ data class StudyAudioSettings(
     val trackName: String? = null,
     val enabled: Boolean = false,
     val volumePercent: Int = 30,
-)
+) {
+    fun shouldPlay(status: TimerStatus, phase: TimerPhase): Boolean =
+        enabled && trackId != null && status == TimerStatus.RUNNING && !phase.isBreak()
+}
+
+// Older imports could save a track without ever writing the switch.
+internal fun studyAudioEnabled(trackId: String?, saved: Boolean?): Boolean =
+    !trackId.isNullOrBlank() && saved != false
 
 data class AlertSettings(
     val completionSound: CompletionSound = CompletionSound.SYSTEM_DEFAULT,

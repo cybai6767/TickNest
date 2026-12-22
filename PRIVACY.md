@@ -1,6 +1,12 @@
 # TickNest｜时巢 · Privacy
 
-TickNest stores sessions, drafts, subjects, goals, settings, and timer state in the app’s private storage on your Android device. It works without an account and has no internet permission, advertising, or analytics. The GitHub link in Settings opens your chosen browser. Visiting the link sends a request from that browser to GitHub.
+TickNest stores sessions, drafts, subjects, goals, settings, and timer state in the app’s private storage on your Android device. Timing and statistics work offline without an account. There are no ads or analytics.
+
+## App updates
+
+From 0.0.3, TickNest uses internet access to check GitHub Releases on startup and when you tap **Check now**. Automatic checks are enabled by default and pause for 24 hours after a successful check. Turn them off in **Settings → App updates**. GitHub receives the network request, including your IP address and the app's user agent. Study records and settings stay on your device. GitHub links open in your browser.
+
+The release app downloads an APK from GitHub only when requested. It verifies the file in private cache and grants the Android installer temporary read access to that file. Android may ask you to allow installations from TickNest and to confirm the update. The Dev app can check releases but does not request installation permission.
 
 ## Files and backups
 
@@ -13,6 +19,8 @@ When you choose a clock photo or an alert sound, TickNest copies it into private
 **Restore Backup** previews the file before you confirm replacement of your study data. Restoring resets the active timer and clears drafts.
 
 ## Notifications and alarms
+
+While the app is open and unlocked, TickNest plays timer cues locally and uses the vibration permission for enabled alerts. Sound and vibration respect the phone's ringer and Do Not Disturb modes. In the background, Android notification channels control these alerts.
 
 On Android 13 and later, notification permission lets TickNest display timer controls and completion alerts. Their visibility on the lock screen follows your Android notification settings. Android’s exact alarm access lets timed sessions finish on schedule in the background. With that access off, Android may deliver the alarm later. After a reboot the app checks whether it needs to reschedule a timer.
 

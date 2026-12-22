@@ -44,10 +44,13 @@ import com.studytimer.app.domain.model.TimerConfig
 import com.studytimer.app.domain.model.TimerMode
 import com.studytimer.app.domain.model.TimerPolicy
 import com.studytimer.app.domain.model.didStartBreak
-import com.studytimer.app.domain.model.isBreak
+import com.studytimer.app.domain.model.TimerCue
+import com.studytimer.app.domain.model.forCue
+import com.studytimer.app.domain.model.forCompletion
 import com.studytimer.app.domain.timer.EngineEffect
 import com.studytimer.app.domain.timer.TimerActionTarget
 import com.studytimer.app.domain.timer.TimerCommand
+import com.studytimer.app.domain.timer.shouldPlayManualFinish
 import com.studytimer.app.domain.timer.TimerEngine
 import com.studytimer.app.domain.timer.resolveExplicitSaveDraftId
 import com.studytimer.app.i18n.localized
@@ -984,16 +987,11 @@ class TimerRepository(
 
                 is EngineEffect.ShowCompletionNotification -> {
                     val alertSettings = preferences.currentAlertSettings()
-                    val cue = when {
-                        effect.completedPhase.isBreak() -> alertSettings.breakEndSound
-                        breakStarted && alertSettings.breakStartSound != BreakSound.SILENT -> alertSettings.breakStartSound
-                        else -> BreakSound.DEFAULT
-                    }
                     notifier.showCompletionNotification(
                         completedPhase = effect.completedPhase,
                         nextPhase = effect.nextPhase,
                         completionId = effect.completionId,
-                        alertSettings = alertSettings.copy(completionSound = cue.completionSound(alertSettings.completionSound)),
+                        alertSettings = alertSettings.forCompletion(effect.completedPhase, breakStarted),
                     )
                 }
 
@@ -1001,15 +999,12 @@ class TimerRepository(
             }
         }
         if (breakStarted && effects.none { it is EngineEffect.ShowCompletionNotification }) {
-            val alerts = preferences.currentAlertSettings()
-            if (alerts.breakStartSound != BreakSound.SILENT) {
-                committedState?.let { state ->
-                    notifier.showBreakStarted(
-                        state.phase, "break-start-${state.segmentId}",
-                        alerts.copy(completionSound = alerts.breakStartSound.completionSound(alerts.completionSound)),
-                    )
-                }
+            val alerts = preferences.currentAlertSettings().forCue(TimerCue.BREAK_START)
+            committedState?.let { state ->
+                notifier.showBreakStarted(state.phase, "break-start-${state.segmentId}", alerts)
             }
+        } else if (shouldPlayManualFinish(command, createdDraftId, effects)) {
+            notifier.playManualFinish(preferences.currentAlertSettings())
         }
         committedState?.let { finalState ->
             val policy = snapshot.withOneSessionOverride(nextOverrideToPersist).effectivePolicyFor(finalState.mode)

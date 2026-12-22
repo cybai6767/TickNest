@@ -108,6 +108,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -1497,7 +1498,9 @@ private fun FullScreenAwakeToggle(
     )
     val contentColor = if (keepScreenOn) StudyColors.TextPrimary else StudyColors.TextSecondary
     val iconTint = if (keepScreenOn) accent else StudyColors.TextSecondary
-    val statusText = if (keepScreenOn) stringResource(R.string.ui_awake_on) else stringResource(R.string.ui_awake_off)
+    val statusText = stringResource(R.string.ui_keep_screen_awake)
+    val context = LocalContext.current
+    var feedback by remember { mutableStateOf<Toast?>(null) }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -1513,7 +1516,12 @@ private fun FullScreenAwakeToggle(
             .toggleable(
                 value = keepScreenOn,
                 role = Role.Switch,
-                onValueChange = onToggle,
+                onValueChange = { enabled ->
+                    onToggle(enabled)
+                    feedback?.cancel()
+                    val label = if (enabled) R.string.ui_awake_on else R.string.ui_awake_off
+                    feedback = Toast.makeText(context, label, Toast.LENGTH_SHORT).also { it.show() }
+                },
             ),
     ) {
         if (horizontalContent) {

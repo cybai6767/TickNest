@@ -266,6 +266,7 @@ fun StatsOverviewScreen(
             SubjectBreakdownCard(
                 items = uiState.stats.subjectBreakdown,
                 rangeLabel = uiState.stats.rangeLabel,
+                dailyAverageMs = uiState.stats.averageDailyDurationMs.takeUnless { uiState.stats.range == StatsRange.TODAY },
             )
         }
 

@@ -21,4 +21,8 @@ git clone https://github.com/cybai6767/TickNest.git
 
 ## 项目标识
 
-Android 应用 ID 为 `io.github.cybai6767.ticknest`。为便于沿用上游代码和数据库结构，Kotlin 命名空间仍为 `com.studytimer.app`。仓库中的 `docs/release/`、旧版商店更新记录及 F-Droid 草案保留自 Zaman，仅供追溯原项目的发行过程。
+正式版应用 ID 为 `io.github.cybai6767.ticknest`，调试版「时巢 Dev」为 `io.github.cybai6767.ticknest.debug`。两个版本各自保存数据。Kotlin 命名空间仍为 `com.studytimer.app`。仓库中的 `docs/release/`、旧版商店更新记录及 F-Droid 草案保留自 Zaman，仅供追溯原项目的发行过程。
+
+## 更新兼容性
+
+调试版可以检查更新和查看更新日志。验证覆盖安装需要使用相同正式签名的两个版本，后者的 `versionCode` 必须更大。GitHub 正式 Release 使用 `vX.Y.Z` 标签，附件为 `TickNest-X.Y.Z.apk`，版本与 `versionName` 一致。应用核对 GitHub 返回的附件大小及 SHA-256 摘要，再检查包名、版本和签名。缺少可校验的附件时仅提供发布页入口。

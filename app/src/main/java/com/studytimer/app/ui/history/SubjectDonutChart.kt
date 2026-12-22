@@ -51,7 +51,12 @@ import com.studytimer.app.domain.stats.SubjectBreakdownItem
 import com.studytimer.app.ui.theme.StudyColors
 
 @Composable
-internal fun SubjectDonutChart(items: List<SubjectBreakdownItem>, rangeLabel: String) {
+internal fun SubjectDistributionChart(
+    items: List<SubjectBreakdownItem>,
+    rangeLabel: String,
+    solid: Boolean,
+    dailyAverageMs: Long?,
+) {
     val model = remember(items) { SubjectDonutModel(items) }
     if (model.slices.isEmpty()) return
 
@@ -74,7 +79,12 @@ internal fun SubjectDonutChart(items: List<SubjectBreakdownItem>, rangeLabel: St
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
+        if (solid) {
+            SubjectPieChart(
+                model, colors, labels, selection, dailyAverageMs, ::select,
+                modifier = Modifier.graphicsLayer { alpha = reveal.value },
+            )
+        } else Box(
             modifier = Modifier
                 .widthIn(max = 224.dp)
                 .fillMaxWidth()

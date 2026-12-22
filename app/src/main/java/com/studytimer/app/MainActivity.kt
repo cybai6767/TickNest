@@ -42,7 +42,6 @@ import com.studytimer.app.domain.model.AlertSettings
 import com.studytimer.app.domain.model.AppearanceSettings
 import com.studytimer.app.domain.model.OngoingNotificationAction
 import com.studytimer.app.domain.model.TimerStatus
-import com.studytimer.app.domain.model.isBreak
 import com.studytimer.app.domain.model.shouldEnterPipOnUserLeave
 import com.studytimer.app.domain.model.shouldKeepScreenOn
 import com.studytimer.app.domain.timer.TimerActionTarget
@@ -62,6 +61,14 @@ class MainActivity : ComponentActivity() {
     private var isInPipMode by mutableStateOf(false)
     private var deviceSupportsPip: Boolean = false
     private var pipParams: PictureInPictureParams? = null
+    private var keepAwakeRequested = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && keepAwakeRequested) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,9 +155,8 @@ class MainActivity : ComponentActivity() {
                 isForegrounded = false
             }
 
-            val startAudio = isForegrounded && alerts.studyAudio.enabled && alerts.studyAudio.trackId != null &&
-                activeTimerState.status == TimerStatus.RUNNING && !activeTimerState.phase.isBreak()
-            LaunchedEffect(startAudio) {
+            val startAudio = isForegrounded && alerts.studyAudio.shouldPlay(activeTimerState.status, activeTimerState.phase)
+            LaunchedEffect(startAudio, alerts.studyAudio.trackId) {
                 if (startAudio) {
                     try {
                         ContextCompat.startForegroundService(
@@ -168,13 +174,15 @@ class MainActivity : ComponentActivity() {
                 isUiForegrounded = isForegrounded || isInPipMode,
             )
 
-            DisposableEffect(keepAwake) {
+            DisposableEffect(keepAwake, isFullScreenClock) {
+                keepAwakeRequested = keepAwake
                 if (keepAwake) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 onDispose {
+                    keepAwakeRequested = false
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
             }
@@ -228,8 +236,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         isInPipMode = isInPictureInPictureMode
         val app = application as StudyTimerApplication
+        app.timerUiResumed = true
         lifecycleScope.launch {
             app.timerRepository.reconcile()
         }
+    }
+
+    override fun onPause() {
+        (application as StudyTimerApplication).timerUiResumed = false
+        super.onPause()
     }
 }

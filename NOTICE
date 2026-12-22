@@ -10,7 +10,8 @@ Modifications by cybai6767 include English and Simplified Chinese language
 selection and localization, system theme defaults, independent application
 identity, project links, subject selection during timing, database migration,
 Android Live Updates, notification permission prompts, interactive subject
-donut charts, documentation and tests.
+pie and donut charts, separate debug installs, GitHub release updates,
+documentation and tests.
 
 TickNest uses a new chick-and-clock launcher icon and notification artwork.
 The original alert sounds and archived Zaman artwork are retained.

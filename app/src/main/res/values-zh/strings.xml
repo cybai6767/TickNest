@@ -94,9 +94,9 @@
     <string name="ui_background">背景</string>
     <string name="ui_exit">退出</string>
     <string name="ui_exit_full_screen_clock">退出全屏时钟</string>
-    <string name="ui_awake_on">已常亮</string>
-    <string name="ui_awake_off">常亮关</string>
-    <string name="ui_keep_screen_awake">保持屏幕常亮</string>
+    <string name="ui_awake_on">屏幕常亮已开启，计时运行时生效</string>
+    <string name="ui_awake_off">屏幕常亮已关闭，恢复系统息屏时间</string>
+    <string name="ui_keep_screen_awake">屏幕常亮</string>
     <string name="ui_on">开</string>
     <string name="ui_off">关</string>
     <string name="ui_clock_font">时钟字体</string>
@@ -301,6 +301,7 @@
     <string name="ui_0_minutes">0 分钟</string>
     <string name="ui_bucket_summary">%1$s：共 %3$d 次，累计 %2$s</string>
     <string name="ui_subject_breakdown">各科学习时长</string>
+    <string name="ui_subject_pie">饼图</string>
     <string name="ui_subject_donut">环形图</string>
     <string name="ui_subject_bars">条形图</string>
     <string name="ui_donut_total">学习总时长</string>
@@ -322,7 +323,7 @@
     <string name="ui_live_updates_blocked">允许实时通知</string>
     <string name="ui_choose_when_saving">保存时再选</string>
     <string name="ui_android_settings">系统通知设置</string>
-    <string name="ui_test_notification">测试通知</string>
+    <string name="ui_test_notification">测试提醒</string>
     <string name="ui_study_ends">学习结束</string>
     <string name="ui_custom_sound">自定义提示音</string>
     <string name="ui_imported_sound_storage">音频保存在本机，选择其他文件会替换当前提示音。</string>
@@ -371,7 +372,7 @@
     <string name="ui_preview_tone">试听提示音</string>
     <string name="ui_choose_a_supported_audio_file_up_to">请选择支持的音频文件，大小不超过 32 MiB。</string>
     <string name="ui_background_audio">学习背景音</string>
-    <string name="ui_loop_an_audio_file_during_study_the">学习时循环播放音频，文件仅保存在本机。</string>
+    <string name="ui_loop_an_audio_file_during_study_the">首次导入后自动开启。暂停或休息时停止播放，继续学习时恢复。文件仅保存在本机。</string>
     <string name="ui_choose_audio">选择音频</string>
     <string name="ui_change_audio">更换音频</string>
     <string name="ui_loop_during_study">学习时循环播放</string>

@@ -21,6 +21,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class StudyTimerApplication : Application() {
+    // ProcessLifecycleOwner delays ON_PAUSE. Route an alarm immediately after
+    // pressing Home through the system notification path instead.
+    @Volatile internal var timerUiResumed = false
     private lateinit var notificationHelper: TimerNotificationHelper
 
     fun refreshNotificationLabels() {

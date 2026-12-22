@@ -128,6 +128,7 @@ data class StudyStatisticsSnapshot(
     val thisWeekActualMinutes: Int,
     val periodMode: StatsPeriodMode = StatsPeriodMode.CALENDAR,
     val recentSessions: List<StudySession> = emptyList(),
+    val averageDailyDurationMs: Long = 0L,
 ) {
     val rangeLabel: String
         get() = range.labelFor(periodMode)
@@ -547,7 +548,17 @@ object StudyStatisticsCalculator {
             emptyList()
         }
 
+        // Rolling periods can straddle an extra calendar date. Calendar averages
+        // include zero days through today, but never future days this week/month.
+        val days = when {
+            range == StatsRange.TODAY -> 1L
+            range == StatsRange.ALL_TIME ->
+                ChronoUnit.DAYS.between(dailyBuckets.firstOrNull()?.startDate ?: today, today) + 1L
+            periodMode == StatsPeriodMode.ROLLING -> if (range == StatsRange.THIS_WEEK) 7L else 30L
+            else -> ChronoUnit.DAYS.between(bounds.startDate ?: today, today) + 1L
+        }
         return StudyStatisticsSnapshot(
+            averageDailyDurationMs = totalDurationMs / days.coerceAtLeast(1L),
             range = range,
             bounds = bounds,
             rangeDateLabel = rangeDateLabel,

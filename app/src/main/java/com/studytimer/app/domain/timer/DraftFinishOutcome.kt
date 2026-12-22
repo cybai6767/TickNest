@@ -63,3 +63,12 @@ fun resolveExplicitSaveDraftId(
         ?: return null
     return draft.completionId
 }
+
+// A finish tap at the deadline may already have produced a natural alert.
+internal fun shouldPlayManualFinish(
+    command: TimerCommand,
+    createdDraftId: String?,
+    effects: List<EngineEffect>,
+): Boolean = createdDraftId != null &&
+    (command is TimerCommand.FinishStudy || command == TimerCommand.FinishEarly) &&
+    effects.none { it is EngineEffect.ShowCompletionNotification }

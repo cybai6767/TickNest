@@ -11,6 +11,22 @@ class SubjectDonutModelTest {
         SubjectBreakdownItem(id, id ?: "Unassigned", 0xFF778899, time, 1, 0f)
 
     @Test
+    fun solidPieIncludesInnerAreaAndRejectsOutsideTaps() {
+        val pie = SubjectDonutModel(listOf(item("A", 1), item("B", 1)))
+        assertEquals(0, pie.sliceAt(0.1f, 0f, solid = true))
+        assertEquals(1, pie.sliceAt(-0.1f, 0f, solid = true))
+        assertNull(pie.sliceAt(0.1f, 0f))
+        assertNull(pie.sliceAt(1.1f, 0f, solid = true))
+    }
+
+    @Test
+    fun externalLabelsSpreadIndependentlyNearEdges() {
+        val positions = spreadPieLabels(listOf(-99f, -99f, 98f, 99f, 99f),
+            listOf(false, false, true, true, false), 100f, 16f)
+        assertEquals(listOf(-99f, -83f, 84f, 100f, 99f), positions)
+    }
+
+    @Test
     fun emptyOrZeroTimeCreatesNoArcs() {
         val model = SubjectDonutModel(listOf(item("zero", 0), item("invalid", -1)))
         assertTrue(model.slices.isEmpty())

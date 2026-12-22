@@ -12,12 +12,12 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.IBinder
 import android.os.PowerManager
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.studytimer.app.MainActivity
 import com.studytimer.app.R
 import com.studytimer.app.StudyTimerApplication
 import com.studytimer.app.domain.model.TimerStatus
-import com.studytimer.app.domain.model.isBreak
 import com.studytimer.app.i18n.localized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,12 +37,13 @@ class StudyAudioService : Service() {
     private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(audioAttributes)
         .setWillPauseWhenDucked(true)
+        .setAcceptsDelayedFocusGain(true)
         .setOnAudioFocusChangeListener { change ->
             when (change) {
                 AudioManager.AUDIOFOCUS_GAIN -> {
                     hasFocus = true
                     focusSuspended = false
-                    if (playingRequested && prepared) player?.start()
+                    syncPlayback()
                 }
                 AudioManager.AUDIOFOCUS_LOSS -> {
                     hasFocus = false
@@ -78,7 +79,7 @@ class StudyAudioService : Service() {
                     stopSelf()
                     return@collect
                 }
-                playingRequested = timer.status == TimerStatus.RUNNING && !timer.phase.isBreak()
+                playingRequested = audio.shouldPlay(timer.status, timer.phase)
                 if (trackId != audio.trackId) loadTrack(audio.trackId)
                 volume = audio.volumePercent / 100f
                 if (prepared) player?.setVolume(volume, volume)
@@ -140,13 +141,21 @@ class StudyAudioService : Service() {
                 }
             }
             media.setOnErrorListener { failed, _, _ ->
-                if (player === failed) stopSelf()
+                if (player === failed) playbackFailed()
                 true
             }
             media.prepareAsync()
         } catch (_: Exception) {
-            stopSelf()
+            playbackFailed()
         }
+    }
+
+    private fun playbackFailed() {
+        prepared = false
+        playingRequested = false
+        Toast.makeText(this, localized("Can't play the study audio. Import the file again.",
+            "学习背景音无法播放，请重新导入音频。"), Toast.LENGTH_LONG).show()
+        stopSelf()
     }
 
     private fun pausePlayer() {
@@ -160,8 +169,17 @@ class StudyAudioService : Service() {
             hasFocus = false
             focusSuspended = false
         } else if (prepared && !focusSuspended) {
-            if (!hasFocus) hasFocus = manager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-            if (hasFocus && player?.isPlaying == false) player?.start()
+            if (!hasFocus) {
+                when (manager.requestAudioFocus(focusRequest)) {
+                    AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> hasFocus = true
+                    AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> focusSuspended = true
+                    else -> Toast.makeText(this, localized("Audio is unavailable. Pause and resume to retry.",
+                        "暂时无法获取音频焦点，暂停后继续可重试。"), Toast.LENGTH_SHORT).show()
+                }
+            }
+            if (hasFocus) runCatching {
+                if (player?.isPlaying == false) player?.start()
+            }.onFailure { playbackFailed() }
         }
     }
 

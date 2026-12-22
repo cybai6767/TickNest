@@ -38,6 +38,28 @@ class StudyStatisticsCalculatorTest {
     )
 
     @Test
+    fun dailyAverageCountsElapsedDaysIncludingDaysOffAndExactRollingWindows() {
+        val now = LocalDateTime.of(2026, 12, 9, 12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        val sessions = listOf(session("study", now - 1, 630_000L))
+        fun average(range: StatsRange, mode: StatsPeriodMode = StatsPeriodMode.CALENDAR) =
+            StudyStatisticsCalculator.calculate(sessions, emptyList(), range, now, ZoneOffset.UTC, mode)
+                .averageDailyDurationMs
+        assertEquals(210_000L, average(StatsRange.THIS_WEEK))
+        assertEquals(70_000L, average(StatsRange.THIS_MONTH))
+        assertEquals(90_000L, average(StatsRange.THIS_WEEK, StatsPeriodMode.ROLLING))
+        assertEquals(21_000L, average(StatsRange.THIS_MONTH, StatsPeriodMode.ROLLING))
+    }
+
+    @Test
+    fun allTimeAverageIncludesEmptyDaysAfterTheLastSession() {
+        val now = LocalDateTime.of(2026, 12, 9, 12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        val earlier = session("study", now - 3 * 86_400_000L, 1_200_000L)
+        val stats = StudyStatisticsCalculator.calculate(listOf(earlier), emptyList(),
+            StatsRange.ALL_TIME, now, ZoneOffset.UTC)
+        assertEquals(300_000L, stats.averageDailyDurationMs)
+    }
+
+    @Test
     fun emptyInputReturnsZeroedStatsAndEmptyBreakdowns() {
         val zone = ZoneOffset.UTC
         val nowWall = LocalDateTime.of(2026, 11, 29, 15, 0).toInstant(zone).toEpochMilli()

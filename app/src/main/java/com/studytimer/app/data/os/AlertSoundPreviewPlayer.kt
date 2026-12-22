@@ -50,9 +50,10 @@ class AlertSoundPreviewPlayer(context: Context) {
         )
     }
 
-    fun playTimerCue(sound: CompletionSound, customSoundFileName: String?) =
+    fun playTimerCue(sound: CompletionSound, customSoundFileName: String?, onError: (String) -> Unit) =
         play(sound, customSoundFileName, AudioAttributes.USAGE_NOTIFICATION) { message ->
-            Log.w("ZamanTimerCue", message)
+            Log.w("TickNestTimerCue", message)
+            onError(message)
         }
 
     private fun play(
@@ -85,12 +86,8 @@ class AlertSoundPreviewPlayer(context: Context) {
                     r.audioAttributes = audioAttributes
                     ringtone = r
                     r.play()
-                    if (r.isPlaying) {
-                        mainHandler.postDelayed(autoStopRunnable, MAX_PREVIEW_DURATION_MS)
-                    } else {
-                        stop()
-                        onError(localized("The phone did not play its default notification sound.", "手机未能播放默认通知音。"))
-                    }
+                    // Some devices start the system ringtone asynchronously.
+                    mainHandler.postDelayed(autoStopRunnable, MAX_PREVIEW_DURATION_MS)
                 }.onFailure {
                     stop()
                     onError(localized("Unable to play system sound preview.", "无法试听系统音效。"))
